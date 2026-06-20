@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UWB Eco Car Club — Scheduler</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f5f3ef;--surface:#fff;--surface2:#eeece8;--border:#d8d5cf;
+  --text:#1a1916;--muted:#7a7770;
+  --accent:#2d5016;--accent-light:#e8f0df;--accent-mid:#4a7c28;
+  --poll:#1a3a5c;--poll-light:#dce8f5;
+  --radius:8px;--radius-lg:14px;
+  --font:'DM Sans',sans-serif;--mono:'DM Mono',monospace;
+}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;font-size:14px;line-height:1.5}
+nav{background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 20px;height:52px;position:sticky;top:0;z-index:100}
+.nav-brand{font-family:var(--mono);font-size:13px;font-weight:500;color:var(--accent);letter-spacing:.02em}
+.nav-tabs{display:flex;gap:2px}
+.nav-tab{padding:6px 14px;border-radius:var(--radius);font-size:13px;color:var(--muted);cursor:pointer;border:none;background:none;transition:all .15s;font-family:var(--font)}
+.nav-tab:hover{background:var(--surface2);color:var(--text)}
+.nav-tab.active{background:var(--accent-light);color:var(--accent);font-weight:500}
+.page{display:none;padding:24px 20px;max-width:920px;margin:0 auto}
+.page.active{display:block;animation:fadeIn .2s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.cal-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;gap:12px;flex-wrap:wrap}
+.cal-nav{display:flex;align-items:center;gap:8px}
+.cal-nav button{width:30px;height:30px;border:1px solid var(--border);background:var(--surface);border-radius:var(--radius);cursor:pointer;font-size:15px;display:flex;align-items:center;justify-content:center;color:var(--text);transition:all .15s}
+.cal-nav button:hover{background:var(--surface2)}
+.cal-month{font-size:17px;font-weight:500;min-width:150px;text-align:center}
+.add-btn-wrap{display:flex;gap:8px;flex-wrap:wrap}
+.btn{padding:8px 14px;border-radius:var(--radius);font-size:13px;font-weight:500;cursor:pointer;border:1px solid transparent;transition:all .15s;font-family:var(--font)}
+.btn-primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn-primary:hover{background:#233f0f}
+.btn-poll{background:var(--poll);color:#fff;border-color:var(--poll)}
+.btn-poll:hover{background:#102944}
+.btn-outline{background:var(--surface);color:var(--text);border-color:var(--border)}
+.btn-outline:hover{background:var(--surface2)}
+.btn-sm{padding:5px 10px;font-size:12px}
+.cal-grid-header{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-bottom:4px}
+.cal-day-label{text-align:center;font-size:11px;font-weight:500;color:var(--muted);padding:4px 0;font-family:var(--mono);letter-spacing:.05em;text-transform:uppercase}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.cal-cell{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);min-height:88px;padding:6px;cursor:pointer;transition:border-color .15s}
+.cal-cell:hover{border-color:var(--accent-mid)}
+.cal-cell.other-month{background:var(--bg)}
+.cal-cell.other-month .day-num{color:var(--border)}
+.cal-cell.today{border-color:var(--accent-mid)}
+.cal-cell.today .day-num{color:var(--accent);font-weight:600}
+.day-num{font-size:12px;font-weight:500;color:var(--muted);margin-bottom:4px;font-family:var(--mono)}
+.event-chip{font-size:10px;border-radius:4px;padding:2px 5px;margin-bottom:2px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;display:block}
+.chip-fixed{background:var(--accent-light);color:var(--accent)}
+.chip-poll{background:var(--poll-light);color:var(--poll)}
+.chip-pending{background:#fef3cd;color:#7a4e00}
+.legend{display:flex;gap:16px;margin-top:14px;align-items:center;flex-wrap:wrap}
+.legend-item{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted)}
+.legend-dot{width:10px;height:10px;border-radius:3px}
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.38);z-index:200;align-items:center;justify-content:center;padding:16px}
+.modal-overlay.open{display:flex}
+.modal{background:var(--surface);border-radius:var(--radius-lg);border:1px solid var(--border);width:100%;max-width:540px;max-height:92vh;overflow-y:auto;display:flex;flex-direction:column}
+.modal-header{padding:16px 20px 12px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--surface);z-index:2}
+.modal-title{font-size:15px;font-weight:600}
+.modal-close{width:28px;height:28px;border-radius:6px;border:1px solid var(--border);background:none;cursor:pointer;font-size:17px;display:flex;align-items:center;justify-content:center;color:var(--muted)}
+.modal-close:hover{background:var(--surface2)}
+.modal-body{padding:18px 20px;flex:1}
+.modal-footer{padding:12px 20px;border-top:1px solid var(--border);display:flex;gap:8px;justify-content:flex-end;position:sticky;bottom:0;background:var(--surface)}
+.field{margin-bottom:14px}
+label{display:block;font-size:11px;font-weight:500;color:var(--muted);margin-bottom:5px;text-transform:uppercase;letter-spacing:.04em;font-family:var(--mono)}
+input[type=text],input[type=time],textarea,select{width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius);font-family:var(--font);font-size:13px;background:var(--surface);color:var(--text);outline:none;transition:border-color .15s}
+input:focus,textarea:focus,select:focus{border-color:var(--accent-mid)}
+textarea{resize:vertical;min-height:60px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.type-toggle{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}
+.type-card{border:2px solid var(--border);border-radius:var(--radius);padding:12px;cursor:pointer;transition:all .15s;text-align:center}
+.type-card:hover{border-color:var(--accent-mid)}
+.type-card.sel-fixed{border-color:var(--accent);background:var(--accent-light)}
+.type-card.sel-poll{border-color:var(--poll);background:var(--poll-light)}
+.type-icon{font-size:18px;margin-bottom:4px}
+.type-name{font-size:13px;font-weight:600;margin-bottom:2px}
+.type-desc{font-size:11px;color:var(--muted)}
+.date-picker-wrap{border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;margin-bottom:10px}
+.dp-header{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:var(--surface2);border-bottom:1px solid var(--border)}
+.dp-month-label{font-size:13px;font-weight:500;font-family:var(--mono)}
+.dp-nav{display:flex;gap:4px}
+.dp-nav button{width:24px;height:24px;border:1px solid var(--border);background:var(--surface);border-radius:5px;cursor:pointer;font-size:13px;display:flex;align-items:center;justify-content:center;color:var(--text)}
+.dp-nav button:hover{background:var(--bg)}
+.dp-grid-header{display:grid;grid-template-columns:repeat(7,1fr);padding:4px 8px 0}
+.dp-dlabel{text-align:center;font-size:10px;color:var(--muted);font-family:var(--mono);text-transform:uppercase;padding:3px 0}
+.dp-grid{display:grid;grid-template-columns:repeat(7,1fr);padding:4px 8px 8px;gap:2px}
+.dp-day{text-align:center;font-size:12px;padding:5px 2px;border-radius:5px;cursor:pointer;font-family:var(--mono);color:var(--muted);transition:all .12s;border:1px solid transparent}
+.dp-day:hover{background:var(--surface2);color:var(--text)}
+.dp-day.dp-other{color:var(--border);pointer-events:none}
+.dp-day.dp-today{color:var(--accent);font-weight:600}
+.dp-day.dp-selected{background:var(--poll);color:#fff;border-color:var(--poll)}
+.dp-day.dp-selected.dp-fixed{background:var(--accent);border-color:var(--accent)}
+.selected-dates-wrap{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:14px;min-height:26px;align-items:center}
+.date-tag{display:inline-flex;align-items:center;gap:5px;background:var(--poll-light);color:var(--poll);border:1px solid #b8d0e8;border-radius:20px;font-size:11px;padding:3px 8px;font-family:var(--mono)}
+.date-tag.dt-fixed{background:var(--accent-light);color:var(--accent);border-color:#9ac278}
+.date-tag button{background:none;border:none;cursor:pointer;color:inherit;font-size:13px;line-height:1;padding:0 1px;opacity:.7}
+.date-tag button:hover{opacity:1}
+.no-dates-hint{font-size:12px;color:var(--muted);font-style:italic}
+.time-slot-section{margin-bottom:14px}
+.ts-range-row{display:flex;align-items:center;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+.ts-range-row label{margin:0;min-width:34px;font-size:11px}
+.ts-range-row select{flex:1;min-width:90px}
+.select-all-row{display:flex;gap:6px;margin-bottom:8px;align-items:center}
+.select-all-row button{font-size:11px;padding:3px 9px;border-radius:5px;border:1px solid var(--border);background:var(--surface);cursor:pointer;font-family:var(--mono);color:var(--muted)}
+.select-all-row button:hover{background:var(--surface2);color:var(--text)}
+.slot-count{font-size:11px;color:var(--muted);font-family:var(--mono);margin-left:auto}
+.time-slot-scroll{max-height:170px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--radius);padding:8px}
+.time-slots-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.ts-chip{padding:5px 4px;border:1px solid var(--border);border-radius:5px;font-size:11px;cursor:pointer;transition:all .12s;font-family:var(--mono);text-align:center;background:var(--surface);color:var(--text)}
+.ts-chip:hover{border-color:var(--poll);background:var(--poll-light);color:var(--poll)}
+.ts-chip.ts-sel{background:var(--poll);color:#fff;border-color:var(--poll)}
+.invite-box{background:var(--poll-light);border:1px solid #b8d0e8;border-radius:var(--radius);padding:12px 14px;margin-top:12px}
+.invite-label{font-size:11px;font-weight:500;color:var(--poll);font-family:var(--mono);margin-bottom:6px;text-transform:uppercase}
+.invite-url{font-family:var(--mono);font-size:11px;color:var(--poll);word-break:break-all;margin-bottom:8px}
+.copy-btn{padding:4px 12px;border-radius:var(--radius);border:1px solid var(--poll);background:var(--poll);color:#fff;font-size:11px;cursor:pointer;font-family:var(--mono)}
+.event-detail-header{padding-bottom:12px;border-bottom:1px solid var(--border);margin-bottom:14px}
+.event-badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:500;font-family:var(--mono);margin-bottom:8px}
+.badge-fixed{background:var(--accent-light);color:var(--accent)}
+.badge-poll{background:var(--poll-light);color:var(--poll)}
+.badge-pending{background:#fef3cd;color:#7a4e00}
+.date-block{background:var(--surface2);border-radius:var(--radius);padding:10px 12px;margin-bottom:8px}
+.date-block-title{font-size:13px;font-weight:500;margin-bottom:8px;font-family:var(--mono)}
+.result-row{margin-bottom:7px}
+.result-label{display:flex;justify-content:space-between;font-size:11px;margin-bottom:2px;font-family:var(--mono)}
+.result-track{height:7px;background:var(--border);border-radius:4px;overflow:hidden}
+.result-fill{height:100%;background:var(--poll);border-radius:4px;transition:width .4s}
+.result-fill.best{background:var(--accent)}
+.attendee-list{list-style:none}
+.attendee-item{display:flex;align-items:flex-start;gap:8px;padding:6px 0;border-bottom:1px solid var(--border);font-size:12px}
+.attendee-item:last-child{border-bottom:none}
+.attendee-dot{width:8px;height:8px;border-radius:50%;background:var(--poll);flex-shrink:0;margin-top:4px}
+.section-heading{font-size:11px;font-weight:500;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;font-family:var(--mono);margin-bottom:10px;margin-top:18px}
+.section-heading:first-child{margin-top:0}
+.vote-hero{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px 20px;margin-bottom:16px}
+.vote-event-name{font-size:20px;font-weight:600;margin-bottom:4px}
+.vote-meta{color:var(--muted);font-size:13px}
+.vote-date-block{background:var(--surface2);border-radius:var(--radius);padding:12px 14px;margin-bottom:10px}
+.vote-date-title{font-size:13px;font-weight:500;margin-bottom:8px;font-family:var(--mono)}
+.vote-slots-wrap{display:flex;flex-wrap:wrap;gap:5px}
+.vote-slot{padding:5px 10px;border:2px solid var(--border);border-radius:6px;font-size:11px;cursor:pointer;transition:all .12s;font-family:var(--mono);background:var(--surface)}
+.vote-slot:hover{border-color:var(--poll)}
+.vote-slot.chosen{border-color:var(--poll);background:var(--poll-light);color:var(--poll)}
+.how-section{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:20px;margin-bottom:14px}
+.how-section h3{font-size:15px;font-weight:600;margin-bottom:3px}
+.how-section .section-sub{font-size:12px;color:var(--muted);margin-bottom:14px;font-family:var(--mono)}
+.step-list{list-style:none}
+.step-item{display:flex;gap:12px;padding:9px 0;border-bottom:1px solid var(--border);font-size:13px;align-items:flex-start}
+.step-item:last-child{border-bottom:none}
+.step-num{width:22px;height:22px;border-radius:50%;background:var(--surface2);font-size:11px;font-weight:600;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-family:var(--mono);color:var(--muted)}
+.step-num.green{background:var(--accent-light);color:var(--accent)}
+.step-num.blue{background:var(--poll-light);color:var(--poll)}
+.tip-box{background:var(--surface2);border-left:3px solid var(--accent-mid);border-radius:0 var(--radius) var(--radius) 0;padding:10px 14px;font-size:12px;margin-top:12px;color:var(--muted)}
+.tip-box strong{color:var(--text)}
+.embed-box{background:#1a1916;border-radius:var(--radius-lg);padding:14px 16px;margin-top:12px;font-family:var(--mono);font-size:11px;color:#a8d08a;overflow-x:auto;white-space:pre}
+.notif{position:fixed;bottom:20px;right:20px;background:var(--text);color:#fff;padding:10px 16px;border-radius:var(--radius);font-size:13px;z-index:999;opacity:0;transform:translateY(8px);transition:all .2s;pointer-events:none}
+.notif.show{opacity:1;transform:translateY(0)}
+@media(max-width:580px){.cal-cell{min-height:62px}.add-btn-wrap{gap:5px}.row2{grid-template-columns:1fr}.time-slots-grid{grid-template-columns:repeat(3,1fr)}}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-brand">ECO CAR // SCHEDULER</div>
+  <div class="nav-tabs">
+    <button class="nav-tab active" onclick="showPage('calendar')">Calendar</button>
+    <button class="nav-tab" onclick="showPage('vote-demo')">Invite Link</button>
+    <button class="nav-tab" onclick="showPage('howto')">How To</button>
+  </div>
+</nav>
+
+<!-- CALENDAR -->
+<div id="page-calendar" class="page active">
+  <div class="cal-header">
+    <div class="cal-nav">
+      <button onclick="changeMonth(-1)">&#8249;</button>
+      <div class="cal-month" id="cal-month-label"></div>
+      <button onclick="changeMonth(1)">&#8250;</button>
+    </div>
+    <div class="add-btn-wrap">
+      <button class="btn btn-poll" onclick="openNewEvent('poll')">+ Availability Poll</button>
+      <button class="btn btn-primary" onclick="openNewEvent('fixed')">+ Fixed Event</button>
+    </div>
+  </div>
+  <div class="cal-grid-header">
+    <div class="cal-day-label">Sun</div><div class="cal-day-label">Mon</div>
+    <div class="cal-day-label">Tue</div><div class="cal-day-label">Wed</div>
+    <div class="cal-day-label">Thu</div><div class="cal-day-label">Fri</div>
+    <div class="cal-day-label">Sat</div>
+  </div>
+  <div class="cal-grid" id="cal-grid"></div>
+  <div class="legend">
+    <div class="legend-item"><div class="legend-dot" style="background:#e8f0df;border:1px solid #4a7c28"></div>Fixed event</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#dce8f5;border:1px solid #1a3a5c"></div>Poll (confirmed)</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#fef3cd;border:1px solid #d4a017"></div>Poll (pending)</div>
+  </div>
+</div>
+
+<!-- INVITE LINK -->
+<div id="page-vote-demo" class="page"><div id="vote-content"></div></div>
+
+<!-- HOW TO -->
+<div id="page-howto" class="page">
+  <div class="how-section">
+    <h3>Overview</h3>
+    <div class="section-sub">What this scheduler does</div>
+    <p style="font-size:13px;color:var(--muted);line-height:1.7">Embeds into Notion as an HTML embed. Two event types: Fixed (set time directly) and Availability Poll (generates invite link, collects votes, auto-picks best slot). Events can span multiple dates. All time slots are in 30-minute intervals.</p>
+  </div>
+  <div class="how-section">
+    <h3>Creating an Availability Poll</h3>
+    <div class="section-sub">Find a time that works for the most people</div>
+    <ol class="step-list">
+      <li class="step-item"><div class="step-num blue">1</div><div>Click <strong>+ Availability Poll</strong>.</div></li>
+      <li class="step-item"><div class="step-num blue">2</div><div>Enter the title, organizer name, and optional description.</div></li>
+      <li class="step-item"><div class="step-num blue">3</div><div>Tap one or more dates on the mini calendar — selected dates appear as tags below. Remove any with ×.</div></li>
+      <li class="step-item"><div class="step-num blue">4</div><div>Set a time range (From / To) and click <strong>Apply</strong> to auto-fill all 30-min slots in that range, or tap chips individually.</div></li>
+      <li class="step-item"><div class="step-num blue">5</div><div>Click <strong>Create Poll &amp; Get Link</strong>. Copy the invite link and share it via Notion, Discord, email, etc.</div></li>
+      <li class="step-item"><div class="step-num blue">6</div><div>Attendees open the link, enter their name, and tap which date/time combos they're free for.</div></li>
+      <li class="step-item"><div class="step-num blue">7</div><div>Click the event on the calendar → <strong>Confirm best time</strong> to lock in the top slot.</div></li>
+    </ol>
+  </div>
+  <div class="how-section">
+    <h3>Creating a Fixed Event</h3>
+    <div class="section-sub">Set a time directly — no voting needed</div>
+    <ol class="step-list">
+      <li class="step-item"><div class="step-num green">1</div><div>Click <strong>+ Fixed Event</strong>.</div></li>
+      <li class="step-item"><div class="step-num green">2</div><div>Enter title, organizer, and optional description.</div></li>
+      <li class="step-item"><div class="step-num green">3</div><div>Select one or more dates on the mini calendar.</div></li>
+      <li class="step-item"><div class="step-num green">4</div><div>Choose start and end time (30-min intervals) and click <strong>Add to Calendar</strong>.</div></li>
+    </ol>
+    <div class="tip-box"><strong>Use fixed events for:</strong> competition deadlines, build days, officer meetings, or any event with a set time.</div>
+  </div>
+  <div class="how-section">
+    <h3>Embedding in Notion</h3>
+    <div class="section-sub">Add this scheduler to your workspace</div>
+    <ol class="step-list">
+      <li class="step-item"><div class="step-num">1</div><div>Host this HTML file at a public URL — GitHub Pages, Netlify Drop, or Vercel are all free.</div></li>
+      <li class="step-item"><div class="step-num">2</div><div>In Notion, type <code style="background:var(--surface2);padding:1px 5px;border-radius:4px;font-family:var(--mono);font-size:11px">/embed</code> and press Enter.</div></li>
+      <li class="step-item"><div class="step-num">3</div><div>Paste your URL → click <strong>Embed link</strong>. Resize the block to at least 700px tall.</div></li>
+    </ol>
+    <div class="embed-box">/* Quickest option: Netlify Drop */
+1. Go to app.netlify.com/drop
+2. Drag eco-car-scheduler.html onto the page
+3. Copy the generated URL
+4. In Notion: /embed → paste URL → Embed link</div>
+    <div class="tip-box" style="margin-top:12px"><strong>Note:</strong> Events save to browser localStorage per device. For shared team data, connect the Notion API or a backend.</div>
+  </div>
+</div>
+
+<!-- NEW EVENT MODAL -->
+<div class="modal-overlay" id="modal-new">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="modal-new-title">New Event</div>
+      <button class="modal-close" onclick="closeModal('modal-new')">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="type-toggle">
+        <div class="type-card sel-fixed" id="tc-fixed" onclick="selectType('fixed')">
+          <div class="type-icon">📌</div>
+          <div class="type-name">Fixed Event</div>
+          <div class="type-desc">Set time for everyone</div>
+        </div>
+        <div class="type-card" id="tc-poll" onclick="selectType('poll')">
+          <div class="type-icon">🗳</div>
+          <div class="type-name">Availability Poll</div>
+          <div class="type-desc">Let attendees vote</div>
+        </div>
+      </div>
+      <div class="field"><label>Event title</label><input type="text" id="ev-title" placeholder="e.g. Weekly Build Session"></div>
+      <div class="field"><label>Organizer name</label><input type="text" id="ev-organizer" placeholder="Your name"></div>
+      <div class="field"><label>Description (optional)</label><textarea id="ev-desc" placeholder="Agenda, location, notes..."></textarea></div>
+      <div class="field">
+        <label>Select dates — tap to toggle, tap again to remove</label>
+        <div class="date-picker-wrap">
+          <div class="dp-header">
+            <div class="dp-month-label" id="dp-label"></div>
+            <div class="dp-nav">
+              <button onclick="dpNav(-1)">&#8249;</button>
+              <button onclick="dpNav(1)">&#8250;</button>
+            </div>
+          </div>
+          <div class="dp-grid-header">
+            <div class="dp-dlabel">Su</div><div class="dp-dlabel">Mo</div><div class="dp-dlabel">Tu</div>
+            <div class="dp-dlabel">We</div><div class="dp-dlabel">Th</div><div class="dp-dlabel">Fr</div><div class="dp-dlabel">Sa</div>
+          </div>
+          <div class="dp-grid" id="dp-grid"></div>
+        </div>
+        <div class="selected-dates-wrap" id="selected-dates-display"><span class="no-dates-hint">No dates selected</span></div>
+      </div>
+
+      <!-- Fixed time selects -->
+      <div id="fixed-time-fields">
+        <div class="row2">
+          <div class="field"><label>Start time</label><select id="ev-start"></select></div>
+          <div class="field"><label>End time</label><select id="ev-end"></select></div>
+        </div>
+      </div>
+
+      <!-- Poll slot picker -->
+      <div id="poll-time-fields" style="display:none">
+        <div class="field time-slot-section">
+          <label>Time slots to offer attendees (30-min intervals)</label>
+          <div class="ts-range-row">
+            <label style="margin:0;min-width:34px">From</label>
+            <select id="ts-from" style="flex:1;min-width:90px"></select>
+            <label style="margin:0;min-width:20px">To</label>
+            <select id="ts-to" style="flex:1;min-width:90px"></select>
+            <button class="btn btn-outline btn-sm" onclick="applyTimeRange()">Apply</button>
+          </div>
+          <div class="select-all-row">
+            <button onclick="selectAllSlots()">All</button>
+            <button onclick="clearAllSlots()">Clear</button>
+            <span class="slot-count" id="slot-count">0 selected</span>
+          </div>
+          <div class="time-slot-scroll"><div class="time-slots-grid" id="ts-grid"></div></div>
+        </div>
+      </div>
+
+      <div id="invite-result" style="display:none"></div>
+    </div>
+    <div class="modal-footer" id="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('modal-new')">Cancel</button>
+      <button class="btn btn-primary" id="modal-submit-btn" onclick="submitEvent()">Add to Calendar</button>
+    </div>
+  </div>
+</div>
+
+<!-- DETAIL MODAL -->
+<div class="modal-overlay" id="modal-detail">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Event Details</div>
+      <button class="modal-close" onclick="closeModal('modal-detail')">×</button>
+    </div>
+    <div class="modal-body" id="modal-detail-body"></div>
+    <div class="modal-footer" id="modal-detail-footer"></div>
+  </div>
+</div>
+
+<div class="notif" id="notif"></div>
+
+<script>
+const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+function allSlots(){const a=[];for(let h=0;h<24;h++){a.push(String(h).padStart(2,'0')+':00');a.push(String(h).padStart(2,'0')+':30');}return a;}
+const ALL_SLOTS=allSlots();
+const DISPLAY_SLOTS=ALL_SLOTS.filter(s=>s>='05:00'&&s<='23:00');
+
+let viewYear=new Date().getFullYear(),viewMonth=new Date().getMonth();
+let dpYear=viewYear,dpMonth=viewMonth;
+let selectedType='fixed';
+let selectedDates=new Set();
+let selectedSlots=new Set();
+let events=[];
+try{events=JSON.parse(localStorage.getItem('ecocar_v2')||'[]');}catch(e){events=[];}
+
+if(!events.length){
+  const t=new Date(),y=t.getFullYear(),m=t.getMonth(),d=t.getDate();
+  const f=(y,m,d)=>`${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+  events=[
+    {id:'e1',type:'fixed',title:'Team Build Day',dates:[f(y,m,d+2)],start:'10:00',end:'16:00',organizer:'Leon',desc:'Workshop B14'},
+    {id:'e2',type:'poll',title:'Sub-team Check-in',dates:[f(y,m,d+5),f(y,m,d+6)],slots:['09:00','09:30','10:00','10:30','13:00','13:30'],organizer:'Leon',desc:'Monthly sync',confirmed:false,confirmedSlot:null,votes:[
+      {name:'Maya',slots:[f(y,m,d+5)+'|09:00',f(y,m,d+5)+'|09:30',f(y,m,d+6)+'|13:00']},
+      {name:'Chris',slots:[f(y,m,d+5)+'|10:00',f(y,m,d+6)+'|13:00',f(y,m,d+6)+'|13:30']}
+    ]},
+    {id:'e3',type:'fixed',title:'Competition Deadline',dates:[f(y,m,d+14)],start:'23:30',end:'23:30',organizer:'Admin',desc:'Shell Eco-marathon submission due'},
+  ];
+  save();
+}
+
+function save(){localStorage.setItem('ecocar_v2',JSON.stringify(events));}
+function fmtDate(d){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
+function fmtDisplay(s){const[y,m,d]=s.split('-');return `${MONTHS[+m-1].slice(0,3)} ${+d}`;}
+
+function showPage(name){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  const idx={calendar:0,'vote-demo':1,howto:2}[name];
+  document.querySelectorAll('.nav-tab')[idx].classList.add('active');
+  if(name==='calendar')renderCalendar();
+  if(name==='vote-demo')renderVoteDemo();
+}
+
+function changeMonth(d){viewMonth+=d;if(viewMonth>11){viewMonth=0;viewYear++;}if(viewMonth<0){viewMonth=11;viewYear--;}renderCalendar();}
+
+function renderCalendar(){
+  document.getElementById('cal-month-label').textContent=`${MONTHS[viewMonth]} ${viewYear}`;
+  const grid=document.getElementById('cal-grid');grid.innerHTML='';
+  const today=fmtDate(new Date());
+  const firstDay=new Date(viewYear,viewMonth,1).getDay();
+  const dim=new Date(viewYear,viewMonth+1,0).getDate();
+  const dip=new Date(viewYear,viewMonth,0).getDate();
+  const total=Math.ceil((firstDay+dim)/7)*7;
+  for(let i=0;i<total;i++){
+    const cell=document.createElement('div');cell.className='cal-cell';
+    let day,mo,yr,other=false;
+    if(i<firstDay){day=dip-firstDay+i+1;mo=viewMonth-1;yr=viewYear;if(mo<0){mo=11;yr--;}other=true;}
+    else if(i>=firstDay+dim){day=i-firstDay-dim+1;mo=viewMonth+1;yr=viewYear;if(mo>11){mo=0;yr++;}other=true;}
+    else{day=i-firstDay+1;mo=viewMonth;yr=viewYear;}
+    const ds=`${yr}-${String(mo+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+    if(other)cell.classList.add('other-month');
+    if(ds===today)cell.classList.add('today');
+    cell.innerHTML=`<div class="day-num">${day}</div>`;
+    events.filter(e=>e.dates&&e.dates.includes(ds)).forEach(ev=>{
+      const chip=document.createElement('div');
+      chip.className='event-chip '+(ev.type==='fixed'?'chip-fixed':ev.confirmed?'chip-poll':'chip-pending');
+      chip.textContent=ev.title;chip.onclick=e=>{e.stopPropagation();openDetail(ev.id);};
+      cell.appendChild(chip);
+    });
+    if(!other)cell.onclick=()=>openNewEventOnDate(ds);
+    grid.appendChild(cell);
+  }
+}
+
+function renderDatePicker(){
+  document.getElementById('dp-label').textContent=`${MONTHS[dpMonth]} ${dpYear}`;
+  const grid=document.getElementById('dp-grid');grid.innerHTML='';
+  const today=fmtDate(new Date());
+  const firstDay=new Date(dpYear,dpMonth,1).getDay();
+  const dim=new Date(dpYear,dpMonth+1,0).getDate();
+  const dip=new Date(dpYear,dpMonth,0).getDate();
+  const total=Math.ceil((firstDay+dim)/7)*7;
+  for(let i=0;i<total;i++){
+    const el=document.createElement('div');el.className='dp-day';
+    let day,mo,yr,other=false;
+    if(i<firstDay){day=dip-firstDay+i+1;mo=dpMonth-1;yr=dpYear;if(mo<0){mo=11;yr--;}other=true;}
+    else if(i>=firstDay+dim){day=i-firstDay-dim+1;mo=dpMonth+1;yr=dpYear;if(mo>11){mo=0;yr++;}other=true;}
+    else{day=i-firstDay+1;mo=dpMonth;yr=dpYear;}
+    const ds=`${yr}-${String(mo+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+    if(other){el.classList.add('dp-other');el.textContent=day;grid.appendChild(el);continue;}
+    if(ds===today)el.classList.add('dp-today');
+    if(selectedDates.has(ds)){el.classList.add('dp-selected');if(selectedType==='fixed')el.classList.add('dp-fixed');}
+    el.textContent=day;el.onclick=()=>toggleDate(ds);
+    grid.appendChild(el);
+  }
+  renderDateTags();
+}
+
+function dpNav(d){dpMonth+=d;if(dpMonth>11){dpMonth=0;dpYear++;}if(dpMonth<0){dpMonth=11;dpYear--;}renderDatePicker();}
+
+function toggleDate(ds){if(selectedDates.has(ds))selectedDates.delete(ds);else selectedDates.add(ds);renderDatePicker();}
+
+function renderDateTags(){
+  const wrap=document.getElementById('selected-dates-display');
+  const sorted=Array.from(selectedDates).sort();
+  if(!sorted.length){wrap.innerHTML='<span class="no-dates-hint">No dates selected</span>';return;}
+  wrap.innerHTML=sorted.map(ds=>`<span class="date-tag${selectedType==='fixed'?' dt-fixed':''}">${fmtDisplay(ds)}<button onclick="removeDate('${ds}')">×</button></span>`).join('');
+}
+
+function removeDate(ds){selectedDates.delete(ds);renderDatePicker();}
+
+function populateSelects(){
+  ['ev-start','ev-end','ts-from','ts-to'].forEach(id=>{
+    const el=document.getElementById(id);if(!el)return;
+    el.innerHTML=DISPLAY_SLOTS.map(s=>`<option value="${s}">${s}</option>`).join('');
+  });
+  document.getElementById('ev-start').value='09:00';
+  document.getElementById('ev-end').value='17:00';
+  document.getElementById('ts-from').value='09:00';
+  document.getElementById('ts-to').value='17:00';
+}
+
+function renderSlotGrid(){
+  const grid=document.getElementById('ts-grid');
+  grid.innerHTML=DISPLAY_SLOTS.map(s=>`<div class="ts-chip${selectedSlots.has(s)?' ts-sel':''}" onclick="toggleSlot('${s}')">${s}</div>`).join('');
+  document.getElementById('slot-count').textContent=`${selectedSlots.size} selected`;
+}
+
+function toggleSlot(s){if(selectedSlots.has(s))selectedSlots.delete(s);else selectedSlots.add(s);renderSlotGrid();}
+
+function applyTimeRange(){
+  const from=document.getElementById('ts-from').value,to=document.getElementById('ts-to').value;
+  if(from>=to){notify('End must be after start.');return;}
+  selectedSlots.clear();
+  ALL_SLOTS.filter(s=>s>=from&&s<to).forEach(s=>selectedSlots.add(s));
+  renderSlotGrid();
+}
+
+function selectAllSlots(){DISPLAY_SLOTS.forEach(s=>selectedSlots.add(s));renderSlotGrid();}
+function clearAllSlots(){selectedSlots.clear();renderSlotGrid();}
+
+function openNewEvent(type){
+  selectedType=type;selectedDates.clear();selectedSlots.clear();
+  dpYear=viewYear;dpMonth=viewMonth;
+  ['ev-title','ev-organizer','ev-desc'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('invite-result').style.display='none';
+  document.getElementById('invite-result').innerHTML='';
+  resetModalFooter();applyType(type);populateSelects();renderDatePicker();
+  document.getElementById('modal-new').classList.add('open');
+}
+
+function openNewEventOnDate(ds){openNewEvent(selectedType||'fixed');selectedDates.add(ds);renderDatePicker();}
+
+function selectType(t){selectedType=t;applyType(t);renderDateTags();}
+
+function applyType(t){
+  document.getElementById('tc-fixed').className='type-card'+(t==='fixed'?' sel-fixed':'');
+  document.getElementById('tc-poll').className='type-card'+(t==='poll'?' sel-poll':'');
+  document.getElementById('fixed-time-fields').style.display=t==='fixed'?'':'none';
+  document.getElementById('poll-time-fields').style.display=t==='poll'?'':'none';
+  const btn=document.getElementById('modal-submit-btn');
+  btn.textContent=t==='fixed'?'Add to Calendar':'Create Poll & Get Link';
+  btn.className='btn '+(t==='fixed'?'btn-primary':'btn-poll');
+  document.getElementById('modal-new-title').textContent=t==='fixed'?'New Fixed Event':'New Availability Poll';
+  if(t==='poll')renderSlotGrid();
+}
+
+function submitEvent(){
+  const title=document.getElementById('ev-title').value.trim();
+  const organizer=document.getElementById('ev-organizer').value.trim();
+  const desc=document.getElementById('ev-desc').value.trim();
+  if(!title){notify('Please enter an event title.');return;}
+  if(!selectedDates.size){notify('Please select at least one date.');return;}
+  const dates=Array.from(selectedDates).sort();
+  const id='ev_'+Date.now();
+
+  if(selectedType==='fixed'){
+    const start=document.getElementById('ev-start').value,end=document.getElementById('ev-end').value;
+    events.push({id,type:'fixed',title,desc,organizer,dates,start,end});
+    save();renderCalendar();closeModal('modal-new');
+    notify(`Event added to ${dates.length} date${dates.length>1?'s':''}!`);
+  } else {
+    if(!selectedSlots.size){notify('Select at least one time slot.');return;}
+    const slots=Array.from(selectedSlots).sort();
+    events.push({id,type:'poll',title,desc,organizer,dates,slots,confirmed:false,confirmedSlot:null,votes:[]});
+    save();renderCalendar();
+    const fakeUrl=`${location.href.split('?')[0]}?vote=${id}`;
+    const box=document.getElementById('invite-result');
+    box.style.display='';
+    box.innerHTML=`<div class="invite-box">
+      <div class="invite-label">Invite link generated</div>
+      <div class="invite-url">${fakeUrl}</div>
+      <button class="copy-btn" onclick="copyLink('${fakeUrl}')">Copy link</button>
+      <p style="font-size:11px;color:var(--poll);margin-top:8px">${dates.length} date${dates.length>1?'s':''} · ${slots.length} slot${slots.length>1?'s':''}</p>
+    </div>`;
+    document.getElementById('modal-footer').innerHTML=`
+      <button class="btn btn-outline btn-sm" onclick="closeModal('modal-new');showPage('vote-demo')">Preview attendee view</button>
+      <button class="btn btn-poll" onclick="closeModal('modal-new')">Done</button>`;
+    notify('Poll created! Share the link.');
+  }
+}
+
+function copyLink(url){navigator.clipboard.writeText(url).catch(()=>{});notify('Link copied!');}
+
+function openDetail(id){
+  const ev=events.find(e=>e.id===id);if(!ev)return;
+  const body=document.getElementById('modal-detail-body');
+  const footer=document.getElementById('modal-detail-footer');
+  const datesLine=ev.dates.map(fmtDisplay).join(', ');
+
+  if(ev.type==='fixed'){
+    body.innerHTML=`
+      <div class="event-detail-header">
+        <div class="event-badge badge-fixed">Fixed Event</div>
+        <div style="font-size:18px;font-weight:600;margin-bottom:4px">${ev.title}</div>
+        <div style="font-size:13px;color:var(--muted)">${datesLine}${ev.start?' · '+ev.start+' – '+ev.end:''}</div>
+        ${ev.organizer?`<div style="font-size:12px;color:var(--muted);margin-top:2px">Organized by ${ev.organizer}</div>`:''}
+      </div>
+      ${ev.desc?`<p style="font-size:13px;color:var(--muted)">${ev.desc}</p>`:''}`;
+    footer.innerHTML=`<button class="btn btn-outline btn-sm" onclick="deleteEvent('${id}')">Delete</button><button class="btn btn-outline" onclick="closeModal('modal-detail')">Close</button>`;
+  } else {
+    const totalVoters=ev.votes.length;
+    const counts={};
+    ev.dates.forEach(d=>ev.slots.forEach(s=>counts[`${d}|${s}`]=0));
+    ev.votes.forEach(v=>(v.slots||[]).forEach(k=>{if(counts[k]!==undefined)counts[k]++;}));
+    const allKeys=Object.keys(counts);
+    const maxC=Math.max(...Object.values(counts),1);
+    const bestKeys=allKeys.filter(k=>counts[k]===maxC&&counts[k]>0);
+
+    const dateBlocksHtml=ev.dates.map(d=>{
+      const bars=ev.slots.map(s=>{
+        const k=`${d}|${s}`,c=counts[k]||0;
+        const pct=Math.round(c/Math.max(totalVoters,1)*100);
+        const best=bestKeys.includes(k);
+        return `<div class="result-row">
+          <div class="result-label"><span>${s}</span><span>${c}/${totalVoters}${best?' ✓':''}</span></div>
+          <div class="result-track"><div class="result-fill${best?' best':''}" style="width:${pct}%"></div></div>
+        </div>`;
+      }).join('');
+      return `<div class="date-block"><div class="date-block-title">${fmtDisplay(d)}</div>${bars}</div>`;
+    }).join('');
+
+    const voterList=ev.votes.map(v=>`<li class="attendee-item"><div class="attendee-dot"></div><div><strong>${v.name}</strong><br><span style="color:var(--muted);font-size:11px;font-family:var(--mono)">${(v.slots||[]).map(k=>k.split('|').reverse().join(' ')).join(', ')}</span></div></li>`).join('');
+
+    const confirmedBanner=ev.confirmed?`<div style="background:var(--accent-light);border:1px solid #9ac278;border-radius:var(--radius);padding:10px 12px;margin-bottom:12px;font-size:13px;color:var(--accent);font-weight:500">Confirmed: ${ev.confirmedSlot}</div>`:'';
+    const bestBtn=!ev.confirmed&&bestKeys.length&&totalVoters>0
+      ?`<button class="btn btn-primary btn-sm" onclick="confirmBest('${id}','${bestKeys[0]}')">Confirm best: ${bestKeys[0].split('|').reverse().join(' ')}</button>`:'';
+
+    body.innerHTML=`
+      <div class="event-detail-header">
+        <div class="event-badge ${ev.confirmed?'badge-poll':'badge-pending'}">${ev.confirmed?'Confirmed':'Awaiting votes'}</div>
+        <div style="font-size:18px;font-weight:600;margin-bottom:4px">${ev.title}</div>
+        <div style="font-size:13px;color:var(--muted)">${datesLine}</div>
+        ${ev.organizer?`<div style="font-size:12px;color:var(--muted);margin-top:2px">Organized by ${ev.organizer}</div>`:''}
+      </div>
+      ${confirmedBanner}
+      <div class="section-heading">Vote results · ${totalVoters} response${totalVoters!==1?'s':''}</div>
+      ${dateBlocksHtml}
+      ${totalVoters?`<div class="section-heading" style="margin-top:16px">Respondents</div><ul class="attendee-list">${voterList}</ul>`:''}`;
+    footer.innerHTML=`<button class="btn btn-outline btn-sm" onclick="deleteEvent('${id}')">Delete</button>${bestBtn}<button class="btn btn-outline" onclick="closeModal('modal-detail')">Close</button>`;
+  }
+  document.getElementById('modal-detail').classList.add('open');
+}
+
+function confirmBest(id,key){
+  const ev=events.find(e=>e.id===id);
+  if(ev){ev.confirmed=true;ev.confirmedSlot=key.split('|').reverse().join(' ');save();renderCalendar();closeModal('modal-detail');notify('Time confirmed!');}
+}
+
+function deleteEvent(id){
+  if(!confirm('Delete this event?'))return;
+  events=events.filter(e=>e.id!==id);save();renderCalendar();closeModal('modal-detail');notify('Event deleted.');
+}
+
+function renderVoteDemo(){
+  const polls=events.filter(e=>e.type==='poll');
+  const container=document.getElementById('vote-content');
+  if(!polls.length){
+    container.innerHTML=`<div style="text-align:center;padding:60px 20px;color:var(--muted)">
+      <div style="font-size:32px;margin-bottom:12px">🗳</div>
+      <div style="font-size:15px;font-weight:500;margin-bottom:6px">No polls yet</div>
+      <div style="font-size:13px">Create an Availability Poll from the Calendar first.</div>
+    </div>`;return;
+  }
+  const ev=polls[polls.length-1];
+  let chosen=new Set();let voterName='';let submitted=false;
+
+  function render(){
+    const dateBlocksHtml=ev.dates.map(d=>{
+      const chips=ev.slots.map(s=>{
+        const k=`${d}|${s}`;
+        return `<div class="vote-slot${chosen.has(k)?' chosen':''}" data-key="${k}">${s}</div>`;
+      }).join('');
+      return `<div class="vote-date-block"><div class="vote-date-title">${fmtDisplay(d)}</div><div class="vote-slots-wrap">${chips}</div></div>`;
+    }).join('');
+
+    container.innerHTML=`<div style="max-width:520px;margin:0 auto">
+      <div class="section-heading">Attendee invite link preview</div>
+      <div class="vote-hero">
+        <div class="vote-event-name">${ev.title}</div>
+        <div class="vote-meta">${ev.dates.map(fmtDisplay).join(', ')} · by ${ev.organizer||'Organizer'}</div>
+        ${ev.desc?`<p style="font-size:13px;color:var(--muted);margin-top:8px">${ev.desc}</p>`:''}
+      </div>
+      ${submitted?`
+        <div style="background:var(--accent-light);border:1px solid #9ac278;border-radius:var(--radius);padding:16px 18px;text-align:center">
+          <div style="font-size:15px;font-weight:600;color:var(--accent);margin-bottom:4px">Thanks, ${voterName}!</div>
+          <div style="font-size:13px;color:var(--muted)">Your availability is recorded. Organizer will confirm a time soon.</div>
+        </div>
+        <div style="margin-top:14px;text-align:center"><button class="btn btn-outline btn-sm" onclick="showPage('calendar');openDetail('${ev.id}')">View results →</button></div>
+      `:`
+        <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px 20px">
+          <div class="field"><label>Your name</label><input type="text" id="voter-name" placeholder="Enter your name" value="${voterName}"></div>
+          <div class="section-heading" style="margin-top:4px">Tap all times you're available</div>
+          ${dateBlocksHtml}
+          <div style="margin-top:16px;display:flex;justify-content:flex-end">
+            <button class="btn btn-poll" onclick="submitVote('${ev.id}')">Submit availability</button>
+          </div>
+        </div>
+      `}
+    </div>`;
+
+    if(!submitted){
+      container.querySelectorAll('.vote-slot').forEach(el=>{
+        el.onclick=()=>{const k=el.dataset.key;if(chosen.has(k))chosen.delete(k);else chosen.add(k);el.classList.toggle('chosen');};
+      });
+      const ni=document.getElementById('voter-name');
+      if(ni)ni.oninput=e=>voterName=e.target.value;
+    }
+  }
+
+  window.submitVote=function(id){
+    voterName=(document.getElementById('voter-name')||{}).value?.trim()||'';
+    if(!voterName){notify('Please enter your name.');return;}
+    if(!chosen.size){notify('Please select at least one slot.');return;}
+    const ev2=events.find(e=>e.id===id);
+    if(ev2){ev2.votes.push({name:voterName,slots:Array.from(chosen)});save();submitted=true;render();notify('Vote recorded!');}
+  };
+  render();
+}
+
+function closeModal(id){document.getElementById(id).classList.remove('open');if(id==='modal-new')resetModalFooter();}
+function resetModalFooter(){
+  document.getElementById('modal-footer').innerHTML=`
+    <button class="btn btn-outline" onclick="closeModal('modal-new')">Cancel</button>
+    <button class="btn btn-primary" id="modal-submit-btn" onclick="submitEvent()">Add to Calendar</button>`;
+}
+document.querySelectorAll('.modal-overlay').forEach(o=>o.addEventListener('click',e=>{if(e.target===o)o.classList.remove('open');}));
+function notify(msg){const el=document.getElementById('notif');el.textContent=msg;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),2500);}
+
+renderCalendar();
+</script>
+</body>
+</html>
